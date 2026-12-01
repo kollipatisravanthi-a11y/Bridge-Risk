@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+
+# Large local datasets and generated training output
+data/*.txt
+data/*.xlsx
+output/inspection_events/*.csv
+output/model_5yr/survival_5yr_full.csv
+
+# Exceeds GitHub's 100 MB per-file limit; distribute separately or use Git LFS
+output/model_5yr/rsf_5yr_model.pkl
