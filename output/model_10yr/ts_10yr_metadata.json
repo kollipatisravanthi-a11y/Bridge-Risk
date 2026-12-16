@@ -1,0 +1,25 @@
+{
+  "years": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "rsf_c_index": 0.7930845526181007,
+  "rsf_sample_size": 60000,
+  "rsf_total_observations": 449006,
+  "rsf_total_events": 26272,
+  "ts_mae": 0.21649768629058447,
+  "ts_rmse": 0.42066868415561126,
+  "ts_r2": 0.8881283274393509,
+  "ts_sigma_per_sqrt_yr": 0.31950045064387295,
+  "ts_transitions_used": 150000,
+  "rsf_weight": 0.6,
+  "ts_weight": 0.4
+}

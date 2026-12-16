@@ -1,0 +1,14 @@
+METRIC,VALUE
+Training years,2016–2025 (10 years)
+RSF total survival observations,449006
+RSF total deterioration events,26272
+RSF sample size,60000
+RSF N estimators,300
+RSF Test C-index,0.7931
+Time-Series transitions total,1755636
+Time-Series transitions sampled,150000
+Time-Series Test MAE (NBI rating),0.2165
+Time-Series Test RMSE (NBI rating),0.4207
+Time-Series Test R2,0.8881
+Time-Series sigma per sqrt(year),0.3195
+Hybrid Blend Weights,0.60 RSF + 0.40 Time-Series

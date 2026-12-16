@@ -1,0 +1,8 @@
+METRIC,VALUE
+Training span,2010–2025 (15+ years)
+Total survival observations,478316
+Total deterioration events,49150
+Sampled observations,60000
+Sampled events,6165
+N estimators,300
+Test C-index,0.801

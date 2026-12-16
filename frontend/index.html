@@ -776,8 +776,8 @@
         </svg>
       </div>
       <div class="brand-text">
-        <h1>BridgeRisk AI <span class="brand-tag">RSF · NBI 2021–2025</span></h1>
-        <p>Structural Deterioration &amp; Multi-Year Survival Forecasting Platform</p>
+        <h1>BridgeRisk AI <span class="brand-tag">HYBRID RSF + TIME-SERIES · 2010–2025</span></h1>
+        <p>15-Year Structural Deterioration &amp; Autoregressive Condition Forecasting</p>
       </div>
     </div>
 
@@ -848,6 +848,20 @@
       <div class="age-bar">
         <span>Calculated Structural Age</span>
         <strong id="age-preview">63 years</strong>
+      </div>
+      <div class="field">
+        <div class="field-label">
+          <label for="current_rating">Current NBI Condition Rating</label>
+          <span class="code-badge">058–060</span>
+        </div>
+        <select id="current_rating">
+          <option value="9">9 – Excellent</option>
+          <option value="8">8 – Very Good</option>
+          <option value="7" selected>7 – Good</option>
+          <option value="6">6 – Satisfactory</option>
+          <option value="5">5 – Fair</option>
+        </select>
+        <div class="hint">Starting point for the Time-Series rating forecaster</div>
       </div>
 
       <div class="sec-divider">Traffic Exposure</div>
@@ -929,9 +943,9 @@
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">5-Year Survival Prob.</div>
-        <div class="kpi-val mono" id="kpi-5yr">—</div>
-        <div class="kpi-sub">Probability condition stays &gt; 4</div>
+        <div class="kpi-label">10-Year Hybrid Survival</div>
+        <div class="kpi-val mono" id="kpi-10yr">—</div>
+        <div class="kpi-sub">Combined RSF (60%) + TS (40%)</div>
       </div>
 
       <div class="kpi-card">
@@ -975,15 +989,18 @@
               <path d="M3 3v18h18"/>
               <path d="M18 9l-5 5-4-4-3 3"/>
             </svg>
-            30-Year Survival &amp; Deterioration Trajectory
+            30-Year Hybrid Forecast
           </span>
-          <span class="code-badge">NBI RATING &gt; 4 vs &le; 4</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="preset-chip active" id="tab-surv" style="padding:4px 10px; font-size:0.72rem;" onclick="switchChartMode('survival')">Survival (%)</button>
+            <button type="button" class="preset-chip" id="tab-rating" style="padding:4px 10px; font-size:0.72rem;" onclick="switchChartMode('rating')">NBI Rating (0–9)</button>
+          </div>
         </div>
         <div class="chart-wrap">
           <canvas id="survivalChart"></canvas>
         </div>
         <div class="window-note">
-          <strong>5-Year Observation Horizon:</strong> Model trained on 2021–2025 inspection events. Curves beyond Year 5 project the cumulative hazard observed at the 5-year boundary.
+          <strong>15-Year Hybrid Model:</strong> Combines a 15-year Random Survival Forest (2010–2025) with an Autoregressive Panel Time-Series Forecaster to project both survival probabilities and year-by-year NBI Condition Ratings.
         </div>
       </div>
 
@@ -1072,6 +1089,15 @@
 
 <script>
 let survivalChart = null;
+let chartMode = "survival";
+let lastData = null;
+
+function switchChartMode(mode) {
+  chartMode = mode;
+  document.getElementById("tab-surv").classList.toggle("active", mode === "survival");
+  document.getElementById("tab-rating").classList.toggle("active", mode === "rating");
+  if (lastData) renderChart(lastData);
+}
 
 const PRESETS = {
   aging_steel: {
@@ -1189,7 +1215,12 @@ async function checkHealth() {
   try {
     const r = await fetch("/api/health");
     if (r.ok) {
+      const h = await r.json();
       document.getElementById("api-dot").style.background = "#10b981";
+      if (h.rsf_c_index !== undefined) {
+        document.getElementById("api-status").textContent =
+          `15-Yr Hybrid · C-Idx ${h.rsf_c_index.toFixed(3)} · TS MAE ${h.ts_mae.toFixed(2)}`;
+      }
     }
   } catch {
     document.getElementById("api-status").textContent = "API Offline";
@@ -1235,6 +1266,7 @@ async function runPrediction() {
   const payload = {
     year_built: parseFloat(document.getElementById("year_built").value),
     current_year: parseFloat(document.getElementById("current_year").value),
+    current_rating: parseFloat(document.getElementById("current_rating").value),
     adt: parseFloat(document.getElementById("adt_val").value),
     latitude: parseFloat(document.getElementById("latitude").value),
     longitude: parseFloat(document.getElementById("longitude").value),
@@ -1261,6 +1293,7 @@ async function runPrediction() {
 }
 
 function renderDashboard(data, payload) {
+  lastData = data;
   const tier = data.risk_category || "Moderate";
   const meta = RISK_META[tier] || RISK_META.Moderate;
 
@@ -1269,11 +1302,11 @@ function renderDashboard(data, payload) {
   tierCard.className = `kpi-card tier-${tier}`;
   document.getElementById("kpi-tier").innerHTML = `<span class="tier-pill ${tier}">${tier} Risk</span>`;
 
-  // KPI 2: 5-yr survival
-  const p5 = data.survival_probabilities["5yr"] ?? 0;
-  const kpi5 = document.getElementById("kpi-5yr");
-  kpi5.textContent = `${(p5 * 100).toFixed(1)}%`;
-  kpi5.style.color = colorForProb(p5);
+  // KPI 2: 10-yr hybrid survival
+  const p10 = data.survival_probabilities["10yr"] ?? 0;
+  const kpi10 = document.getElementById("kpi-10yr");
+  kpi10.textContent = `${(p10 * 100).toFixed(1)}%`;
+  kpi10.style.color = colorForProb(p10);
 
   // KPI 3: Risk score
   document.getElementById("kpi-score").textContent = data.risk_score.toFixed(3);
@@ -1298,97 +1331,25 @@ function renderDashboard(data, payload) {
   ];
   document.getElementById("horizon-list").innerHTML = horizons.map(([key, label]) => {
     const s = data.survival_probabilities[key] ?? 0;
-    const d = Math.max(0, 1 - s);
+    const rsfS = data.rsf_probabilities ? data.rsf_probabilities[key] : s;
+    const tsS = data.ts_probabilities ? data.ts_probabilities[key] : s;
+    const rPred = data.curve.find(c => c.year === parseInt(key))?.predicted_rating;
     const col = colorForProb(s);
     return `
       <div class="h-row">
         <div class="h-top">
           <span class="h-yr">${label}</span>
-          <span class="h-nums" style="color:${col}">${(s * 100).toFixed(1)}% survival</span>
+          <span class="h-nums" style="color:${col}">${(s * 100).toFixed(1)}% hybrid</span>
         </div>
         <div class="h-track"><div class="h-fill" style="width:${(s * 100).toFixed(1)}%; background:${col};"></div></div>
         <div class="h-sub">
-          <span>Probability rating stays &gt; 4</span>
-          <span>${(d * 100).toFixed(1)}% deterioration risk</span>
+          <span>RSF ${(rsfS * 100).toFixed(0)}% · TS ${(tsS * 100).toFixed(0)}%</span>
+          <span>Est. Rating: ${rPred !== undefined ? rPred.toFixed(1) : "—"}</span>
         </div>
       </div>`;
   }).join("");
 
-  // Chart
-  const labels = data.curve.map(r => `Yr ${r.year}`);
-  const survData = data.curve.map(r => +(r.survival_prob * 100).toFixed(2));
-  const detData = data.curve.map(r => +(r.deterioration_prob * 100).toFixed(2));
-
-  if (survivalChart) survivalChart.destroy();
-  const ctx = document.getElementById("survivalChart").getContext("2d");
-  const grad = ctx.createLinearGradient(0, 0, 0, 280);
-  grad.addColorStop(0, "rgba(14, 165, 233, 0.22)");
-  grad.addColorStop(1, "rgba(14, 165, 233, 0.0)");
-
-  survivalChart = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Survival Probability (%)",
-          data: survData,
-          borderColor: "#0284c7",
-          backgroundColor: grad,
-          borderWidth: 2.5,
-          fill: true,
-          tension: 0.25,
-          pointRadius: 2,
-          pointHoverRadius: 5
-        },
-        {
-          label: "Cumulative Deterioration Risk (%)",
-          data: detData,
-          borderColor: "#dc2626",
-          backgroundColor: "rgba(220, 38, 38, 0.05)",
-          borderWidth: 2,
-          borderDash: [5, 4],
-          fill: false,
-          tension: 0.25,
-          pointRadius: 1.5,
-          pointHoverRadius: 5
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: {
-          position: "top",
-          align: "end",
-          labels: { usePointStyle: true, boxWidth: 8, color: "#334155", font: { size: 12, weight: "600" } }
-        },
-        tooltip: {
-          backgroundColor: "#0f172a",
-          titleFont: { family: "Plus Jakarta Sans", size: 12 },
-          bodyFont: { family: "JetBrains Mono", size: 12 },
-          padding: 10,
-          callbacks: {
-            label: c => ` ${c.dataset.label}: ${c.parsed.y}%`
-          }
-        }
-      },
-      scales: {
-        x: {
-          ticks: { color: "#64748b", maxTicksLimit: 10, font: { size: 11 } },
-          grid: { display: false }
-        },
-        y: {
-          min: 0,
-          max: 100,
-          ticks: { color: "#64748b", font: { size: 11 }, callback: v => v + "%" },
-          grid: { color: "#f1f5f9" }
-        }
-      }
-    }
-  });
+  renderChart(data);
 
   // Spec Table
   const specs = [
@@ -1410,6 +1371,120 @@ function renderDashboard(data, payload) {
       <span class="g-num">0${i + 1}</span>
       <span>${g}</span>
     </div>`).join("");
+}
+
+function renderChart(data) {
+  const labels = data.curve.map(r => `Yr ${r.year}`);
+  if (survivalChart) survivalChart.destroy();
+  const ctx = document.getElementById("survivalChart").getContext("2d");
+
+  if (chartMode === "rating") {
+    const ratingData = data.curve.map(r => r.predicted_rating);
+    const threshData = data.curve.map(() => 4.0);
+    survivalChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Predicted NBI Rating (0–9)",
+            data: ratingData,
+            borderColor: "#2563eb",
+            backgroundColor: "rgba(37, 99, 235, 0.14)",
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.25,
+            pointRadius: 2.5
+          },
+          {
+            label: "Poor Condition Threshold (4.0)",
+            data: threshData,
+            borderColor: "#dc2626",
+            borderWidth: 1.8,
+            borderDash: [6, 4],
+            fill: false,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "top", align: "end", labels: { usePointStyle: true, boxWidth: 8, color: "#334155" } }
+        },
+        scales: {
+          x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { display: false } },
+          y: { min: 0, max: 9, ticks: { color: "#64748b", stepSize: 1 }, grid: { color: "#f1f5f9" } }
+        }
+      }
+    });
+    return;
+  }
+
+  const survData = data.curve.map(r => +(r.survival_prob * 100).toFixed(2));
+  const rsfData = data.curve.map(r => +((r.rsf_prob ?? r.survival_prob) * 100).toFixed(2));
+  const tsData = data.curve.map(r => +((r.ts_prob ?? r.survival_prob) * 100).toFixed(2));
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 280);
+  grad.addColorStop(0, "rgba(14, 165, 233, 0.22)");
+  grad.addColorStop(1, "rgba(14, 165, 233, 0.0)");
+
+  survivalChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Combined Hybrid Survival (%)",
+          data: survData,
+          borderColor: "#0284c7",
+          backgroundColor: grad,
+          borderWidth: 2.8,
+          fill: true,
+          tension: 0.25,
+          pointRadius: 2
+        },
+        {
+          label: "RSF Survival (%)",
+          data: rsfData,
+          borderColor: "#059669",
+          borderWidth: 1.8,
+          borderDash: [4, 3],
+          fill: false,
+          tension: 0.25,
+          pointRadius: 0
+        },
+        {
+          label: "Time-Series Survival (%)",
+          data: tsData,
+          borderColor: "#7c3aed",
+          borderWidth: 1.8,
+          borderDash: [2, 3],
+          fill: false,
+          tension: 0.25,
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "top", align: "end", labels: { usePointStyle: true, boxWidth: 8, color: "#334155" } },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y}%` }
+        }
+      },
+      scales: {
+        x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { display: false } },
+        y: { min: 0, max: 100, ticks: { color: "#64748b", callback: v => v + "%" }, grid: { color: "#f1f5f9" } }
+      }
+    }
+  });
 }
 
 // Initialize & auto-run default sample so dashboard is immediately populated

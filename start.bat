@@ -4,13 +4,13 @@ echo  Bridge Health Predictor — Startup
 echo ============================================================
 echo.
 
-REM 1) Train model if not already trained
-IF NOT EXIST "output\model_5yr\rsf_5yr_model.pkl" (
-    echo [1/2] Training 5-year RSF model ...  (this may take 5-10 min)
-    .venv\Scripts\python.exe processing\train_5yr_model.py
+REM 1) Train 15-year hybrid model if not already trained
+IF NOT EXIST "output\model_15yr\rsf_15yr_model.pkl" (
+    echo [1/2] Training 15-year RSF + Time-Series hybrid model ...
+    .venv\Scripts\python.exe processing\train_15yr_hybrid.py
     echo.
 ) ELSE (
-    echo [1/2] Model already trained - skipping.
+    echo [1/2] 15-year hybrid model already trained - skipping.
 )
 
 REM 2) Start Flask server
