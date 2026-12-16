@@ -784,7 +784,7 @@
     <div class="topbar-actions">
       <div class="status-pill">
         <span class="dot" id="api-dot"></span>
-        <span id="api-status">Model Online · C-Index 0.763</span>
+        <span id="api-status">15-Yr Hybrid · C-Idx 0.801 · TS MAE 0.23</span>
       </div>
       <button type="button" class="btn-ghost" onclick="window.print()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1354,10 +1354,12 @@ function renderDashboard(data, payload) {
   // Spec Table
   const specs = [
     ["Year Built / Age", `${payload.year_built} (${data.age} yrs)`],
+    ["Current NBI Rating", `${payload.current_rating} / 9`],
     ["Average Daily Traffic", `${Math.round(payload.adt).toLocaleString()} vehicles/day`],
     ["Coordinates", `${payload.latitude.toFixed(2)}°N, ${Math.abs(payload.longitude).toFixed(2)}°W`],
     ["Structure Kind (043A)", data.structure_kind_label],
     ["Structure Type (043B)", data.structure_type_label],
+    ["Hybrid Blend Weights", "60% RSF + 40% Time-Series"],
     ["Cohort P25 / P50 / P75", `${data.risk_percentiles.p25.toFixed(2)} / ${data.risk_percentiles.p50.toFixed(2)} / ${data.risk_percentiles.p75.toFixed(2)}`]
   ];
   document.getElementById("spec-table").innerHTML = specs.map(([k, v]) =>
@@ -1486,6 +1488,13 @@ function renderChart(data) {
     }
   });
 }
+
+// Clear active preset highlight when user edits any input manually
+document.querySelectorAll(".sidebar input, .sidebar select").forEach(el => {
+  el.addEventListener("input", () => {
+    document.querySelectorAll(".preset-chip").forEach(c => c.classList.remove("active"));
+  });
+});
 
 // Initialize & auto-run default sample so dashboard is immediately populated
 (async function init() {
