@@ -165,6 +165,8 @@ def forecast_time_series(
             {
                 "year": yr,
                 "predicted_rating": round(pred, 2),
+                "rating_low": round(float(np.clip(pred - sigma_t, 0.0, 9.0)), 2),
+                "rating_high": round(float(np.clip(pred + sigma_t, 0.0, 9.0)), 2),
                 "ts_surv_prob": ts_surv_prob,
             }
         )
@@ -274,6 +276,8 @@ def predict():
                 "ts_prob": round(p_ts, 4),
                 "deterioration_prob": round(1.0 - p_comb, 4),
                 "predicted_rating": ts_step["predicted_rating"],
+                "rating_low": ts_step["rating_low"],
+                "rating_high": ts_step["rating_high"],
             }
         )
         if yrs in horizon_years:
@@ -306,6 +310,7 @@ def predict():
                 "rsf_c_index": round(ts_meta["rsf_c_index"], 4),
                 "ts_mae": round(ts_meta["ts_mae"], 4),
                 "ts_r2": round(ts_meta["ts_r2"], 4),
+                "ts_sigma": round(ts_meta.get("ts_sigma_per_sqrt_yr", 0.3374), 4),
                 "weights": {"rsf": w_rsf, "time_series": w_ts},
             },
         }
